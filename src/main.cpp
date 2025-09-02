@@ -1,5 +1,7 @@
+#include <Arduino.h>
 #include <WiFi.h>
 #include <PicoMQTT.h>
+#include <movement.h>
 
 const char *ssid = "FIOUNAMBOTS";
 const char *password = "fiounambots2025";
@@ -19,7 +21,11 @@ PicoMQTT::Client mqtt(
 
 void setup() {
   Serial.begin(115200);
-  
+
+  // Init motors
+  setupMotors();
+
+  // Connect wifi
   if (!WiFi.config(local_IP, gateway, subnet)) {
     Serial.println("Failed to configure static IP");
   }
@@ -32,13 +38,21 @@ void setup() {
     Serial.print(".");
     delay(100);
   }
-  
-  Serial.println("\nConnected to WiFi");
-  Serial.print("ESP32 IP: ");
-  Serial.println(WiFi.localIP());
 
+  // Subscribe to topics
   mqtt.subscribe("robot/1/action", [](const char *topic, const char *payload) {
-    Serial.printf("Received: '%s': %s\n", topic, payload);
+    String command = String(payload);
+    if (command == "Off"){
+      stopMotors();
+    } else if (command == "Forward") {
+      moveForward(255);
+    } else if (command == "Right") {
+      turnRight(255);
+    } else if (command == "Left") {
+      turnLeft(255);
+    } else if (command == "Backward") {
+      moveBackward(255);
+    }
   });
 
   mqtt.begin();
