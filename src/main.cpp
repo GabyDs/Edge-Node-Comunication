@@ -20,38 +20,31 @@ PicoMQTT::Client mqtt(
 );
 
 void setup() {
-  Serial.begin(115200);
-
   // Init motors
   setupMotors();
 
   // Connect wifi
-  if (!WiFi.config(local_IP, gateway, subnet)) {
-    Serial.println("Failed to configure static IP");
-  }
-  
+  WiFi.config(local_IP, gateway, subnet);
   WiFi.mode(WIFI_STA);
   WiFi.begin(ssid, password);
   
-  Serial.println("\nConnecting to WiFi with static IP...");
   while (WiFi.status() != WL_CONNECTED) {
-    Serial.print(".");
-    delay(100);
+    delay(500);
   }
 
   // Subscribe to topics
   mqtt.subscribe("robot/1/action", [](const char *topic, const char *payload) {
     String command = String(payload);
     if (command == "Off"){
-      stopMotors();
+      moveMotors(0, 0);
     } else if (command == "Forward") {
-      moveForward(255);
-    } else if (command == "Right") {
-      turnRight(255);
-    } else if (command == "Left") {
-      turnLeft(255);
+      moveMotors(255, 255);
     } else if (command == "Backward") {
-      moveBackward(255);
+      moveMotors(-255, -255);
+    } else if (command == "Left") {
+      moveMotors(-150, 150);
+    } else if (command == "Right") {
+      moveMotors(150, -150);
     }
   });
 
@@ -60,4 +53,12 @@ void setup() {
 
 void loop() {
   mqtt.loop();
+  
+  // Publicar datos de encoders periódicamente (cada 2 segundos)
+  static unsigned long lastPublishTime = 0;
+  if (millis() - lastPublishTime > 2000) {
+    mqtt.publish("robot/1/encoders/left", String(getEncoderLeftCount()).c_str());
+    mqtt.publish("robot/1/encoders/right", String(getEncoderRightCount()).c_str());
+    lastPublishTime = millis();
+  }
 }
